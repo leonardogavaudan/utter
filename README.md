@@ -60,16 +60,16 @@ Most voice-typing tools force a trade-off: built-in OS dictation is clunky and m
 | **Middleman server** | None — direct from your Mac to your provider | Vendor cloud server | Apple |
 | **Screen context** | Text only via Accessibility (never screenshots) | Often screenshots or full-window capture | None |
 | **Model choice** | Mix & match any STT + LLM (including local Ollama/LM Studio) | Locked to vendor's models | Apple only |
-| **Shortcuts** | Multiple shortcuts, each independently Hold or Toggle | Usually one fixed trigger | One trigger |
+| **Shortcuts** | Multiple shortcuts (`🌐 Fn`, right modifiers, or combos), each Hold or Toggle | Usually one fixed trigger | One trigger |
 | **Bluetooth audio** | Automatically uses Mac's built-in mic to preserve headphone quality | Often triggers low-quality headset mode | Uses default input |
 | **Automation** | Full `utter` CLI + live-reloaded `settings.json` | GUI only | GUI only |
 
 ### Designed around daily ergonomics
 
-- **Mix Hold and Toggle shortcuts freely.** Bind up to 10 shortcuts — including macOS's `🌐 Fn` key, right-hand modifiers, or any key combo — for example `🌐 Fn` as **Hold to talk** for quick replies and `⌃ ⌥ Z` as **Toggle** for hands-free paragraphs. Press `Esc` anytime to cancel.
+- **Mix Hold and Toggle shortcuts freely.** Bind up to 10 shortcuts — including macOS's `🌐 Fn` key, right-hand modifiers (`Right ⌥`, `Right ⌘`, `Right ⌃`, `Right ⇧`), or any key combo — for example `🌐 Fn` as **Hold to talk** for quick replies and `⌃ ⌥ Z` as **Toggle** for hands-free paragraphs. Press `Esc` anytime to cancel. *(Tip: if you use `🌐 Fn`, set **System Settings → Keyboard → Press 🌐 key to** to **Do Nothing** so macOS doesn't switch input sources or open Emoji.)*
 - **Screen-aware without screenshots.** Utter reads only visible text through the macOS Accessibility API (never pixels, never password fields, and never chat messages scrolled off screen). You choose how much context to send: visible window text, text around the cursor, app/window title only, or off.
 - **Keeps your music crisp.** When you wear Bluetooth headphones, macOS drops playback quality the moment an app opens the headset mic. In **Automatic** mode, Utter records from your Mac's built-in mic instead so your audio stays untouched.
-- **Leaves your clipboard clean.** Pasted text is marked as transient so clipboard managers like Raycast or Maccy skip it, and your previous clipboard text is restored right after pasting. If you switched apps mid-dictation or no text field is focused, Utter safely copies the result to your clipboard and lets you know.
+- **Works with every keyboard layout & leaves your clipboard clean.** Paste keystrokes resolve `⌘V` dynamically for your active macOS layout (QWERTY, Dvorak, Colemak, or non-Latin layouts). Pasted text is marked as transient so clipboard managers like Raycast or Maccy skip it, and your previous clipboard text is restored right after pasting. If you switched apps mid-dictation or no text field is focused, Utter safely copies the result to your clipboard and lets you know.
 
 ---
 
@@ -167,7 +167,7 @@ Every setting can be inspected or changed from the terminal, and the running app
 ```sh
 utter status                                   # settings file, shortcuts, providers, key sources
 utter get shortcuts                            # print current shortcuts as JSON
-utter set shortcuts '[{"keys":"Alt+Space","trigger":"hold"},{"keys":"Control+Alt+KeyZ","trigger":"toggle"}]'
+utter set shortcuts '[{"keys":"Fn","trigger":"hold"},{"keys":"Control+Alt+KeyZ","trigger":"toggle"}]'
 utter set transcription.provider elevenlabs    # updates address and default model too
 utter set transcription.apiKeyVariable MY_KEY  # read the key from $MY_KEY
 utter set cleanup.enabled false
