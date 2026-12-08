@@ -66,7 +66,7 @@ Most voice-typing tools force a trade-off: built-in OS dictation is clunky and m
 
 ### Designed around daily ergonomics
 
-- **Mix Hold and Toggle shortcuts freely.** Bind up to 10 shortcuts — for example `⌥ Space` as **Hold to talk** for quick replies and `⌃ ⌥ Z` as **Toggle** for hands-free paragraphs. Press `Esc` anytime to cancel.
+- **Mix Hold and Toggle shortcuts freely.** Bind up to 10 shortcuts — including macOS's `🌐 Fn` key, right-hand modifiers, or any key combo — for example `🌐 Fn` as **Hold to talk** for quick replies and `⌃ ⌥ Z` as **Toggle** for hands-free paragraphs. Press `Esc` anytime to cancel.
 - **Screen-aware without screenshots.** Utter reads only visible text through the macOS Accessibility API (never pixels, never password fields, and never chat messages scrolled off screen). You choose how much context to send: visible window text, text around the cursor, app/window title only, or off.
 - **Keeps your music crisp.** When you wear Bluetooth headphones, macOS drops playback quality the moment an app opens the headset mic. In **Automatic** mode, Utter records from your Mac's built-in mic instead so your audio stays untouched.
 - **Leaves your clipboard clean.** Pasted text is marked as transient so clipboard managers like Raycast or Maccy skip it, and your previous clipboard text is restored right after pasting. If you switched apps mid-dictation or no text field is focused, Utter safely copies the result to your clipboard and lets you know.
@@ -245,7 +245,6 @@ cargo run -p utter-os --example inspect_context -- 5
 Built and working on macOS today. Planned next:
 
 - **Windows and Linux** — UI Automation context reading on Windows and AT-SPI on Linux.
-- **Modifier-only shortcuts** — support for the `Fn` key and single-modifier triggers via a keyboard event tap.
 - **Local speech-to-text** — on-device transcription (`whisper.cpp` or Apple's `SpeechAnalyzer`).
 - **Live microphone level** — real-time audio reactive bars in the overlay.
 - **Retry last recording** — keep the last recording in memory so a failed transcription can be retried.

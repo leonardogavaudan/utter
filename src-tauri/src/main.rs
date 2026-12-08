@@ -57,6 +57,7 @@ fn main() {
             commands::request_microphone,
             commands::open_permission_settings,
             commands::get_shortcut_error,
+            commands::set_shortcut_capture,
             commands::get_settings_error,
             commands::get_pending_update,
             commands::restart_to_update,
@@ -91,6 +92,7 @@ fn main() {
                 *app.state::<AppState>().shortcut_error() = Some(error);
                 needs_setup = true;
             }
+            shortcut::start_modifier_monitor(app.handle());
 
             tray::create(app.handle())?;
             #[cfg(target_os = "macos")]

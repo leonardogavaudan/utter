@@ -1,6 +1,6 @@
 const MODIFIERS = ["Control", "Alt", "Shift", "Super"] as const;
 
-const IS_MAC = navigator.userAgent.includes("Mac");
+export const IS_MAC = navigator.userAgent.includes("Mac");
 
 const MODIFIER_ALIASES: Record<string, (typeof MODIFIERS)[number]> = {
   control: "Control",
@@ -13,6 +13,27 @@ const MODIFIER_ALIASES: Record<string, (typeof MODIFIERS)[number]> = {
   command: "Super",
   meta: "Super",
   cmdorctrl: IS_MAC ? "Super" : "Control",
+};
+
+const SOLO_MODIFIER_ALIASES: Record<string, string> = {
+  fn: "Fn",
+  globe: "Fn",
+  rightalt: "RightAlt",
+  rightoption: "RightAlt",
+  rightsuper: "RightSuper",
+  rightcommand: "RightSuper",
+  rightmeta: "RightSuper",
+  rightcontrol: "RightControl",
+  rightctrl: "RightControl",
+  rightshift: "RightShift",
+};
+
+const SOLO_MODIFIER_LABELS: Record<string, string> = {
+  Fn: IS_MAC ? "🌐 Fn" : "Fn",
+  RightAlt: IS_MAC ? "Right ⌥" : "Right Alt",
+  RightSuper: IS_MAC ? "Right ⌘" : "Right Win",
+  RightControl: IS_MAC ? "Right ⌃" : "Right Ctrl",
+  RightShift: IS_MAC ? "Right ⇧" : "Right Shift",
 };
 
 const MAC_SYMBOLS: Record<(typeof MODIFIERS)[number], string> = {
@@ -66,6 +87,8 @@ const MODIFIER_CODES = new Set([
 ]);
 
 export function shortcutKeys(shortcut: string): string[] {
+  const solo = SOLO_MODIFIER_ALIASES[shortcut.trim().toLowerCase()];
+  if (solo) return [SOLO_MODIFIER_LABELS[solo] ?? solo];
   return shortcut
     .split("+")
     .map((part) => part.trim())
@@ -78,6 +101,8 @@ export function shortcutKeys(shortcut: string): string[] {
 }
 
 export function canonicalShortcutKey(shortcut: string): string {
+  const solo = SOLO_MODIFIER_ALIASES[shortcut.trim().toLowerCase()];
+  if (solo) return solo;
   const mods = new Set<(typeof MODIFIERS)[number]>();
   const keys: string[] = [];
   for (const raw of shortcut.split("+")) {
@@ -125,7 +150,7 @@ export function captureShortcut(event: KeyboardEvent): ShortcutCapture {
   }
   const isFunctionKey = /^F\d{1,2}$/.test(event.code);
   if (modifiers.length === 0 && !isFunctionKey) {
-    return { kind: "invalid", reason: "Add a modifier such as ⌥ or ⌃, or use a function key." };
+    return { kind: "invalid", reason: "Add a modifier such as ⌥ or ⌃, use 🌐 Fn, or press a function key." };
   }
   return { kind: "captured", shortcut: [...modifiers, event.code].join("+") };
 }

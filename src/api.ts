@@ -32,6 +32,7 @@ export const api = {
   requestMicrophone: () => invoke<MicrophoneStatus>("request_microphone"),
   openPermissionSettings: (permission: PermissionKind) => invoke<void>("open_permission_settings", { permission }),
   getShortcutError: () => invoke<string | null>("get_shortcut_error"),
+  setShortcutCapture: (capturing: boolean) => invoke<void>("set_shortcut_capture", { capturing }),
   getSettingsError: () => invoke<string | null>("get_settings_error"),
   getPendingUpdate: () => invoke<string | null>("get_pending_update"),
   restartToUpdate: () => invoke<void>("restart_to_update"),
@@ -53,6 +54,8 @@ export const events = {
     listen<Settings>("settings-changed", (event) => handler(event.payload)),
   onSettingsError: (handler: (error: string | null) => void): Promise<UnlistenFn> =>
     listen<string | null>("settings-error", (event) => handler(event.payload)),
+  onModifierCaptured: (handler: (key: string) => void): Promise<UnlistenFn> =>
+    listen<string>("modifier-key-captured", (event) => handler(event.payload)),
 };
 
 export function errorMessage(error: unknown): string {

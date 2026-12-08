@@ -192,6 +192,11 @@ pub fn get_shortcut_error(state: State<'_, AppState>) -> Option<String> {
 }
 
 #[tauri::command]
+pub fn set_shortcut_capture(capturing: bool) {
+    shortcut::set_capturing(capturing);
+}
+
+#[tauri::command]
 pub fn get_pending_update(state: State<'_, AppState>) -> Option<String> {
     state.pending_update().clone()
 }

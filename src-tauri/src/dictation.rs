@@ -8,7 +8,7 @@ use tauri_plugin_global_shortcut::Shortcut;
 use utter_core::audio::MAX_RECORDING_DURATION;
 use utter_core::context::{ContextMode, TextContext};
 use utter_core::pipeline;
-use utter_core::settings::TriggerMode;
+use utter_core::settings::{ModifierKey, TriggerMode};
 use utter_os::recorder::ActiveRecording;
 
 use crate::delivery::{self, Delivery};
@@ -23,15 +23,21 @@ const CONTEXT_DEADLINE: Duration = Duration::from_millis(500);
 static NEXT_RECORDING_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TriggerSource {
+    Combo(Shortcut),
+    Modifier(ModifierKey),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActiveTrigger {
-    Hold(Shortcut),
-    Toggle(Shortcut),
+    Hold(TriggerSource),
+    Toggle(TriggerSource),
 }
 
 impl ActiveTrigger {
-    fn shortcut(self) -> Shortcut {
+    fn source(self) -> TriggerSource {
         match self {
-            ActiveTrigger::Hold(shortcut) | ActiveTrigger::Toggle(shortcut) => shortcut,
+            ActiveTrigger::Hold(source) | ActiveTrigger::Toggle(source) => source,
         }
     }
 }
@@ -60,7 +66,7 @@ impl Session {
     }
 }
 
-pub fn handle_shortcut(app: &AppHandle, shortcut: Shortcut, mode: TriggerMode, pressed: bool) {
+pub fn handle_shortcut(app: &AppHandle, source: TriggerSource, mode: TriggerMode, pressed: bool) {
     enum Action {
         Start(ActiveTrigger),
         Finish,
@@ -70,14 +76,12 @@ pub fn handle_shortcut(app: &AppHandle, shortcut: Shortcut, mode: TriggerMode, p
         let state = app.state::<AppState>();
         let session = state.session();
         match (&*session, mode, pressed) {
-            (Session::Idle, TriggerMode::Hold, true) => {
-                Action::Start(ActiveTrigger::Hold(shortcut))
-            }
+            (Session::Idle, TriggerMode::Hold, true) => Action::Start(ActiveTrigger::Hold(source)),
             (Session::Idle, TriggerMode::Toggle, true) => {
-                Action::Start(ActiveTrigger::Toggle(shortcut))
+                Action::Start(ActiveTrigger::Toggle(source))
             }
             (Session::Recording(recording), _, false) => match recording.trigger {
-                ActiveTrigger::Hold(started) if started == shortcut => Action::Finish,
+                ActiveTrigger::Hold(started) if started == source => Action::Finish,
                 _ => Action::Ignore,
             },
             (Session::Recording(recording), TriggerMode::Toggle, true) => match recording.trigger {
@@ -91,6 +95,23 @@ pub fn handle_shortcut(app: &AppHandle, shortcut: Shortcut, mode: TriggerMode, p
         Action::Start(trigger) => start(app, trigger),
         Action::Finish => finish(app),
         Action::Ignore => {}
+    }
+}
+
+pub fn cancel_if_modifier_hold(app: &AppHandle) {
+    let should_cancel = {
+        let state = app.state::<AppState>();
+        let session = state.session();
+        matches!(
+            &*session,
+            Session::Recording(Recording {
+                trigger: ActiveTrigger::Hold(TriggerSource::Modifier(_)),
+                ..
+            })
+        )
+    };
+    if should_cancel {
+        cancel(app);
     }
 }
 
@@ -117,7 +138,7 @@ pub fn start(app: &AppHandle, trigger: ActiveTrigger) {
                 target_pid,
             });
             drop(session);
-            shortcut::enable_cancel(app, trigger.shortcut());
+            shortcut::enable_cancel(app, trigger.source());
             events::phase_changed(app, Phase::Recording);
             stop_after_max_duration(app, id);
         }

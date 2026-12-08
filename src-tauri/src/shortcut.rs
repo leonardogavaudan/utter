@@ -1,17 +1,28 @@
 use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{
     Code, GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState,
 };
-use utter_core::settings::{ShortcutBinding, TriggerMode};
+use utter_core::settings::{ModifierKey, ShortcutBinding, TriggerMode};
+use utter_os::modifier_keys::ModifierEvent;
 
-use crate::dictation;
+use crate::dictation::{self, TriggerSource};
 use crate::error::{AppError, AppResult};
+use crate::events;
 
-static ACTIVE_SHORTCUTS: Mutex<Vec<(Shortcut, TriggerMode)>> = Mutex::new(Vec::new());
+static ACTIVE_SHORTCUTS: Mutex<Vec<(TriggerSource, TriggerMode)>> = Mutex::new(Vec::new());
 static ACTIVE_CANCEL_SHORTCUTS: Mutex<Vec<Shortcut>> = Mutex::new(Vec::new());
+static CAPTURING_SHORTCUT: AtomicBool = AtomicBool::new(false);
+static CAPTURE_DIRTY: AtomicBool = AtomicBool::new(false);
+static MODIFIER_DIRTY: AtomicBool = AtomicBool::new(false);
+
+pub fn set_capturing(capturing: bool) {
+    CAPTURING_SHORTCUT.store(capturing, Ordering::SeqCst);
+    CAPTURE_DIRTY.store(false, Ordering::SeqCst);
+}
 
 pub fn parse(shortcut: &str) -> AppResult<Shortcut> {
     Shortcut::from_str(shortcut).map_err(|error| AppError::Shortcut {
@@ -20,7 +31,19 @@ pub fn parse(shortcut: &str) -> AppResult<Shortcut> {
     })
 }
 
-fn parse_binding(binding: &ShortcutBinding) -> AppResult<(Shortcut, TriggerMode)> {
+fn parse_binding(binding: &ShortcutBinding) -> AppResult<(TriggerSource, TriggerMode)> {
+    if let Some(modifier) = ModifierKey::parse(&binding.keys) {
+        #[cfg(target_os = "macos")]
+        return Ok((TriggerSource::Modifier(modifier), binding.trigger));
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = modifier;
+            return Err(AppError::Shortcut {
+                shortcut: binding.keys.clone(),
+                reason: "modifier-only shortcuts are currently supported on macOS only".to_owned(),
+            });
+        }
+    }
     let shortcut = parse(&binding.keys)?;
     if shortcut.key == Code::Escape {
         return Err(AppError::Shortcut {
@@ -28,20 +51,22 @@ fn parse_binding(binding: &ShortcutBinding) -> AppResult<(Shortcut, TriggerMode)
             reason: "Escape is reserved for cancelling a dictation".to_owned(),
         });
     }
-    Ok((shortcut, binding.trigger))
+    Ok((TriggerSource::Combo(shortcut), binding.trigger))
 }
 
-fn parse_bindings(bindings: &[ShortcutBinding]) -> AppResult<Vec<(Shortcut, TriggerMode, String)>> {
-    let mut parsed: Vec<(Shortcut, TriggerMode, String)> = Vec::with_capacity(bindings.len());
+fn parse_bindings(
+    bindings: &[ShortcutBinding],
+) -> AppResult<Vec<(TriggerSource, TriggerMode, String)>> {
+    let mut parsed: Vec<(TriggerSource, TriggerMode, String)> = Vec::with_capacity(bindings.len());
     for binding in bindings {
-        let (shortcut, trigger) = parse_binding(binding)?;
-        if parsed.iter().any(|(existing, _, _)| *existing == shortcut) {
+        let (source, trigger) = parse_binding(binding)?;
+        if parsed.iter().any(|(existing, _, _)| *existing == source) {
             return Err(AppError::Shortcut {
                 shortcut: binding.keys.clone(),
                 reason: "this shortcut is already assigned".to_owned(),
             });
         }
-        parsed.push((shortcut, trigger, binding.keys.clone()));
+        parsed.push((source, trigger, binding.keys.clone()));
     }
     Ok(parsed)
 }
@@ -55,15 +80,28 @@ pub fn register_all(app: &AppHandle, bindings: &[ShortcutBinding]) -> AppResult<
 
     let to_remove: Vec<Shortcut> = active
         .iter()
-        .map(|(shortcut, _)| *shortcut)
-        .filter(|existing| !desired.iter().any(|(next, _, _)| next == existing))
+        .filter_map(|(source, _)| match source {
+            TriggerSource::Combo(shortcut) => Some(*shortcut),
+            TriggerSource::Modifier(_) => None,
+        })
+        .filter(|existing| {
+            !desired
+                .iter()
+                .any(|(next, _, _)| *next == TriggerSource::Combo(*existing))
+        })
         .collect();
     let to_add: Vec<(Shortcut, &str)> = desired
         .iter()
-        .filter(|(next, _, _)| {
-            !active.iter().any(|(existing, _)| existing == next) || !shortcuts.is_registered(*next)
+        .filter_map(|(next, _, label)| match next {
+            TriggerSource::Combo(shortcut) => Some((*shortcut, label.as_str())),
+            TriggerSource::Modifier(_) => None,
         })
-        .map(|(next, _, label)| (*next, label.as_str()))
+        .filter(|(next, _)| {
+            !active
+                .iter()
+                .any(|(existing, _)| *existing == TriggerSource::Combo(*next))
+                || !shortcuts.is_registered(*next)
+        })
         .collect();
 
     for shortcut in &to_remove {
@@ -89,18 +127,18 @@ pub fn register_all(app: &AppHandle, bindings: &[ShortcutBinding]) -> AppResult<
 
     *active = desired
         .into_iter()
-        .map(|(shortcut, trigger, _)| (shortcut, trigger))
+        .map(|(source, trigger, _)| (source, trigger))
         .collect();
     Ok(())
 }
 
 pub fn sync_best_effort(app: &AppHandle, bindings: &[ShortcutBinding]) -> Option<String> {
-    let mut desired: Vec<(Shortcut, TriggerMode, String)> = Vec::new();
+    let mut desired: Vec<(TriggerSource, TriggerMode, String)> = Vec::new();
     let mut errors: Vec<String> = Vec::new();
     for binding in bindings {
         match parse_binding(binding) {
-            Ok((shortcut, trigger)) => {
-                if desired.iter().any(|(existing, _, _)| *existing == shortcut) {
+            Ok((source, trigger)) => {
+                if desired.iter().any(|(existing, _, _)| *existing == source) {
                     errors.push(
                         AppError::Shortcut {
                             shortcut: binding.keys.clone(),
@@ -109,7 +147,7 @@ pub fn sync_best_effort(app: &AppHandle, bindings: &[ShortcutBinding]) -> Option
                         .to_string(),
                     );
                 } else {
-                    desired.push((shortcut, trigger, binding.keys.clone()));
+                    desired.push((source, trigger, binding.keys.clone()));
                 }
             }
             Err(error) => errors.push(error.to_string()),
@@ -122,28 +160,35 @@ pub fn sync_best_effort(app: &AppHandle, bindings: &[ShortcutBinding]) -> Option
         .unwrap_or_else(PoisonError::into_inner);
 
     for (existing, _) in active.iter() {
-        if !desired.iter().any(|(next, _, _)| next == existing) {
-            let _ = shortcuts.unregister(*existing);
+        if let TriggerSource::Combo(shortcut) = existing
+            && !desired.iter().any(|(next, _, _)| next == existing)
+        {
+            let _ = shortcuts.unregister(*shortcut);
         }
     }
 
     let mut next_active = Vec::with_capacity(desired.len());
-    for (shortcut, trigger, label) in desired {
-        let already_registered = active.iter().any(|(existing, _)| *existing == shortcut)
-            && shortcuts.is_registered(shortcut);
-        if already_registered {
-            next_active.push((shortcut, trigger));
-            continue;
-        }
-        match shortcuts.register(shortcut) {
-            Ok(()) => next_active.push((shortcut, trigger)),
-            Err(error) => errors.push(
-                AppError::Shortcut {
-                    shortcut: label,
-                    reason: error.to_string(),
+    for (source, trigger, label) in desired {
+        match source {
+            TriggerSource::Modifier(_) => next_active.push((source, trigger)),
+            TriggerSource::Combo(shortcut) => {
+                let already_registered = active.iter().any(|(existing, _)| *existing == source)
+                    && shortcuts.is_registered(shortcut);
+                if already_registered {
+                    next_active.push((source, trigger));
+                    continue;
                 }
-                .to_string(),
-            ),
+                match shortcuts.register(shortcut) {
+                    Ok(()) => next_active.push((source, trigger)),
+                    Err(error) => errors.push(
+                        AppError::Shortcut {
+                            shortcut: label,
+                            reason: error.to_string(),
+                        }
+                        .to_string(),
+                    ),
+                }
+            }
         }
     }
 
@@ -151,10 +196,72 @@ pub fn sync_best_effort(app: &AppHandle, bindings: &[ShortcutBinding]) -> Option
     (!errors.is_empty()).then(|| errors.join("; "))
 }
 
-pub fn enable_cancel(app: &AppHandle, active_shortcut: Shortcut) {
+pub fn start_modifier_monitor(app: &AppHandle) {
+    let app = app.clone();
+    utter_os::modifier_keys::start_monitoring(move |event| handle_modifier_event(&app, event));
+}
+
+fn handle_modifier_event(app: &AppHandle, event: ModifierEvent) {
+    if CAPTURING_SHORTCUT.load(Ordering::SeqCst) {
+        match event {
+            ModifierEvent::Pressed(_) => CAPTURE_DIRTY.store(false, Ordering::SeqCst),
+            ModifierEvent::OtherKeyPressed => CAPTURE_DIRTY.store(true, Ordering::SeqCst),
+            ModifierEvent::Released(key) => {
+                if !CAPTURE_DIRTY.load(Ordering::SeqCst) {
+                    events::modifier_captured(app, key.canonical_name());
+                }
+            }
+        }
+        return;
+    }
+
+    match event {
+        ModifierEvent::OtherKeyPressed => {
+            MODIFIER_DIRTY.store(true, Ordering::SeqCst);
+            dictation::cancel_if_modifier_hold(app);
+        }
+        ModifierEvent::Pressed(key) => {
+            MODIFIER_DIRTY.store(false, Ordering::SeqCst);
+            let source = TriggerSource::Modifier(key);
+            if let Some(TriggerMode::Hold) = active_mode_for(source) {
+                dictation::handle_shortcut(app, source, TriggerMode::Hold, true);
+            }
+        }
+        ModifierEvent::Released(key) => {
+            let source = TriggerSource::Modifier(key);
+            let Some(mode) = active_mode_for(source) else {
+                return;
+            };
+            match mode {
+                TriggerMode::Hold => {
+                    dictation::handle_shortcut(app, source, TriggerMode::Hold, false);
+                }
+                TriggerMode::Toggle => {
+                    if !MODIFIER_DIRTY.load(Ordering::SeqCst) {
+                        dictation::handle_shortcut(app, source, TriggerMode::Toggle, true);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn active_mode_for(source: TriggerSource) -> Option<TriggerMode> {
+    let active = ACTIVE_SHORTCUTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    active
+        .iter()
+        .find(|(registered, _)| *registered == source)
+        .map(|(_, mode)| *mode)
+}
+
+pub fn enable_cancel(app: &AppHandle, source: TriggerSource) {
     let mut cancel = vec![Shortcut::new(None, Code::Escape)];
-    if !active_shortcut.mods.is_empty() {
-        cancel.push(Shortcut::new(Some(active_shortcut.mods), Code::Escape));
+    if let TriggerSource::Combo(shortcut) = source
+        && !shortcut.mods.is_empty()
+    {
+        cancel.push(Shortcut::new(Some(shortcut.mods), Code::Escape));
     }
     let mut active = ACTIVE_CANCEL_SHORTCUTS
         .lock()
@@ -183,22 +290,9 @@ pub fn handle(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
         }
         return;
     }
-    let mode = {
-        let active = ACTIVE_SHORTCUTS
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        active
-            .iter()
-            .find(|(registered, _)| registered == shortcut)
-            .map(|(_, mode)| *mode)
-    };
-    let Some(mode) = mode else {
+    let source = TriggerSource::Combo(*shortcut);
+    let Some(mode) = active_mode_for(source) else {
         return;
     };
-    dictation::handle_shortcut(
-        app,
-        *shortcut,
-        mode,
-        event.state() == ShortcutState::Pressed,
-    );
+    dictation::handle_shortcut(app, source, mode, event.state() == ShortcutState::Pressed);
 }

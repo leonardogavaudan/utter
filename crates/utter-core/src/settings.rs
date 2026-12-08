@@ -14,6 +14,38 @@ pub const DEFAULT_SHORTCUT: &str = "Alt+Space";
 pub const MAX_SHORTCUTS: usize = 10;
 pub const MAX_VOCABULARY_TERMS: usize = 200;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ModifierKey {
+    Fn,
+    RightAlt,
+    RightSuper,
+    RightControl,
+    RightShift,
+}
+
+impl ModifierKey {
+    pub fn parse(keys: &str) -> Option<ModifierKey> {
+        match keys.trim().to_ascii_lowercase().as_str() {
+            "fn" | "globe" => Some(ModifierKey::Fn),
+            "rightalt" | "rightoption" => Some(ModifierKey::RightAlt),
+            "rightsuper" | "rightcommand" | "rightmeta" => Some(ModifierKey::RightSuper),
+            "rightcontrol" | "rightctrl" => Some(ModifierKey::RightControl),
+            "rightshift" => Some(ModifierKey::RightShift),
+            _ => None,
+        }
+    }
+
+    pub fn canonical_name(self) -> &'static str {
+        match self {
+            ModifierKey::Fn => "Fn",
+            ModifierKey::RightAlt => "RightAlt",
+            ModifierKey::RightSuper => "RightSuper",
+            ModifierKey::RightControl => "RightControl",
+            ModifierKey::RightShift => "RightShift",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -256,7 +288,10 @@ impl Settings {
 
     pub fn normalized(mut self) -> Settings {
         for binding in &mut self.shortcuts {
-            binding.keys = binding.keys.trim().to_owned();
+            let trimmed = binding.keys.trim();
+            binding.keys = ModifierKey::parse(trimmed)
+                .map(|key| key.canonical_name().to_owned())
+                .unwrap_or_else(|| trimmed.to_owned());
         }
         self.transcription.base_url = self
             .transcription
@@ -509,6 +544,19 @@ mod tests {
             ..Settings::default()
         };
         assert!(too_many.validate().is_err());
+
+        let modifier = Settings {
+            shortcuts: vec![
+                ShortcutBinding::new("globe", TriggerMode::Hold),
+                ShortcutBinding::new("Control+Alt+KeyZ", TriggerMode::Toggle),
+            ],
+            ..Settings::default()
+        }
+        .normalized();
+        assert_eq!(modifier.shortcuts[0].keys, "Fn");
+        modifier
+            .validate()
+            .expect("Fn and combo shortcuts are valid together");
     }
 
     #[test]

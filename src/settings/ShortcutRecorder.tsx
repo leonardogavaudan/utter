@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { api, events } from "../api";
 import type { ShortcutBinding } from "../bindings/ShortcutBinding";
 import type { TriggerMode } from "../bindings/TriggerMode";
-import { canonicalShortcutKey, captureShortcut, shortcutKeys } from "../shortcut";
+import { canonicalShortcutKey, captureShortcut, IS_MAC, shortcutKeys } from "../shortcut";
+import { useTauriEvent } from "../useTauriEvent";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { Segmented } from "./Layout";
 
@@ -38,6 +40,38 @@ export function ShortcutList({
   const activeRowRef = useRef<HTMLDivElement | null>(null);
   const groupId = useId();
 
+  const commitCaptured = useCallback(
+    (shortcut: string) => {
+      if (!target) return;
+      const capturedKey = canonicalShortcutKey(shortcut);
+      const duplicateIndex = value.findIndex(
+        (binding, index) =>
+          (target.kind !== "existing" || index !== target.index) && canonicalShortcutKey(binding.keys) === capturedKey,
+      );
+      if (duplicateIndex !== -1) {
+        setHint("That shortcut is already in your list.");
+        return;
+      }
+      setHint(null);
+      setTarget(null);
+      if (target.kind === "existing") {
+        onChange(value.map((binding, index) => (index === target.index ? { ...binding, keys: shortcut } : binding)));
+      } else {
+        onChange([...value, { keys: shortcut, trigger: target.trigger }]);
+      }
+    },
+    [target, value, onChange],
+  );
+
+  useTauriEvent(events.onModifierCaptured, commitCaptured);
+
+  useEffect(() => {
+    void api.setShortcutCapture(target !== null);
+    return () => {
+      void api.setShortcutCapture(false);
+    };
+  }, [target]);
+
   useEffect(() => {
     if (!target) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -54,29 +88,8 @@ export function ShortcutList({
           setHint(null);
           setTarget(null);
           return;
-        case "captured": {
-          const capturedKey = canonicalShortcutKey(capture.shortcut);
-          const duplicateIndex = value.findIndex(
-            (binding, index) =>
-              (target.kind !== "existing" || index !== target.index) &&
-              canonicalShortcutKey(binding.keys) === capturedKey,
-          );
-          if (duplicateIndex !== -1) {
-            setHint("That shortcut is already in your list.");
-            return;
-          }
-          setHint(null);
-          setTarget(null);
-          if (target.kind === "existing") {
-            onChange(
-              value.map((binding, index) =>
-                index === target.index ? { ...binding, keys: capture.shortcut } : binding,
-              ),
-            );
-          } else {
-            onChange([...value, { keys: capture.shortcut, trigger: target.trigger }]);
-          }
-        }
+        case "captured":
+          commitCaptured(capture.shortcut);
       }
     };
     const onPointerDown = (event: PointerEvent) => {
@@ -92,7 +105,7 @@ export function ShortcutList({
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("pointerdown", onPointerDown, true);
     };
-  }, [target, value, onChange]);
+  }, [target, commitCaptured]);
 
   const startAdding = () => {
     setHint(null);
@@ -112,6 +125,7 @@ export function ShortcutList({
   };
 
   const canAdd = value.length < MAX_SHORTCUTS && target?.kind !== "new";
+  const hasFn = value.some((binding) => canonicalShortcutKey(binding.keys) === "Fn");
 
   return (
     <div className="shortcut-list">
@@ -138,6 +152,11 @@ export function ShortcutList({
               </button>
 
               <div className="shortcut-row-actions">
+                {isRecording && IS_MAC && !hasFn && (
+                  <button type="button" className="fn-quick-button" onClick={() => commitCaptured("Fn")}>
+                    Use 🌐 Fn
+                  </button>
+                )}
                 <Segmented<TriggerMode>
                   compact
                   control={{ id: modeId, "aria-labelledby": `${modeId}-label` }}
@@ -169,6 +188,11 @@ export function ShortcutList({
               <span className="shortcut-prompt">Press new shortcut…</span>
             </div>
             <div className="shortcut-row-actions">
+              {IS_MAC && !hasFn && (
+                <button type="button" className="fn-quick-button" onClick={() => commitCaptured("Fn")}>
+                  Use 🌐 Fn
+                </button>
+              )}
               <Segmented<TriggerMode>
                 compact
                 control={{ id: `${groupId}-new-mode`, "aria-labelledby": `${groupId}-new-mode-label` }}
@@ -205,7 +229,9 @@ export function ShortcutList({
         <span className={`field-hint${hint ? " is-error" : ""}`} aria-live="polite">
           {hint ??
             (target
-              ? "Press a key combo with a modifier (or a function key). Esc cancels."
+              ? IS_MAC
+                ? "Press a key combo, a function key, 🌐 Fn, or a right-hand modifier. Esc cancels."
+                : "Press a key combo with a modifier (or a function key). Esc cancels."
               : "Click a shortcut to re-record it. Hold stops on release; Toggle starts and stops on press.")}
         </span>
       </div>
