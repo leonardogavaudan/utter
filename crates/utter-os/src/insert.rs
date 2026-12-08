@@ -53,17 +53,26 @@ impl StagedText {
 }
 
 #[cfg(target_os = "macos")]
-const PASTE_SHORTCUT: (Key, Key) = (Key::Meta, Key::Other(9));
+fn paste_shortcut() -> (Key, Key) {
+    (
+        Key::Meta,
+        Key::Other(crate::macos::keyboard::paste_keycode()),
+    )
+}
 #[cfg(target_os = "windows")]
-const PASTE_SHORTCUT: (Key, Key) = (Key::Control, Key::Other(0x56));
+fn paste_shortcut() -> (Key, Key) {
+    (Key::Control, Key::Other(0x56))
+}
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-const PASTE_SHORTCUT: (Key, Key) = (Key::Control, Key::Unicode('v'));
+fn paste_shortcut() -> (Key, Key) {
+    (Key::Control, Key::Unicode('v'))
+}
 
 pub fn send_paste_keystroke() -> Result<(), InsertError> {
     let keyboard_error = |error: enigo::InputError| InsertError::Keyboard(error.to_string());
     let mut enigo = Enigo::new(&Settings::default())
         .map_err(|error| InsertError::Keyboard(error.to_string()))?;
-    let (modifier, key) = PASTE_SHORTCUT;
+    let (modifier, key) = paste_shortcut();
     enigo
         .key(modifier, Direction::Press)
         .map_err(keyboard_error)?;
