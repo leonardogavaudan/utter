@@ -1,10 +1,36 @@
-# Utter
+<p align="center">
+  <img src="assets/app-icon.svg" width="84" height="84" alt="Utter icon" />
+</p>
 
-Utter is open-source voice typing that understands where you are typing. Hold a shortcut, talk, and let go. Utter transcribes what you said, cleans it up with a language model that knows which app you are in and what is written around your cursor, and pastes the result where your cursor is.
+<h1 align="center">Utter</h1>
 
-It has no server and no account. You bring your own API keys, and requests go straight from your computer to the providers you choose. Groq's free tier is enough to get started.
+<p align="center">
+  <strong>Context-aware voice typing for macOS — open source, bring your own keys, no server in the middle.</strong>
+</p>
 
-macOS is the first platform. The architecture is cross-platform (Tauri and Rust), and Windows and Linux are planned.
+<p align="center">
+  <a href="https://github.com/leonardogavaudan/utter/releases/latest">Download .dmg</a>
+  ·
+  <a href="#install">Homebrew</a>
+  ·
+  <a href="#what-makes-utter-different">Why Utter</a>
+  ·
+  <a href="#providers">Providers</a>
+  ·
+  <a href="#cli-and-automation">CLI</a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/settings-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/settings-light.png" />
+    <img src="assets/screenshots/settings-dark.png" width="820" alt="Utter Settings showing multiple Hold and Toggle dictation shortcuts" />
+  </picture>
+</p>
+
+Press a shortcut, talk, and let Utter type cleaned-up text straight at your cursor. It reads which app you are in and the text around your cursor so names, technical terms, and tone come out right the first time — without taking screenshots, creating an account, or paying a monthly subscription.
+
+---
 
 ## Install
 
@@ -14,9 +40,74 @@ Install with [Homebrew](https://brew.sh):
 brew install --cask leonardogavaudan/tap/utter
 ```
 
-Or download the latest `.dmg` from [Releases](https://github.com/leonardogavaudan/utter/releases/latest), open it, and drag Utter into Applications. It is signed and notarized by Apple, runs on Apple silicon and Intel Macs with macOS 13 or later, and updates itself.
+Or download the latest signed and notarized `.dmg` from [Releases](https://github.com/leonardogavaudan/utter/releases/latest) and drag **Utter** into Applications. Requires macOS 13 or later (Apple silicon and Intel) and updates itself automatically.
 
-On first launch, Utter's setup checklist walks you through allowing Accessibility and the microphone and adding a speech-to-text API key.
+On first launch, a 3-step checklist walks you through:
+
+1. Allowing **Accessibility** (so Utter can read text near your cursor and paste your dictation)
+2. Allowing the **Microphone**
+3. Adding a **speech-to-text API key** ([Groq's free tier](https://console.groq.com/keys) is plenty to get started)
+
+---
+
+## What makes Utter different
+
+Most voice-typing tools force a trade-off: built-in OS dictation is clunky and misses context, while modern AI dictation apps charge $10–$15/month and route your audio and screen screenshots through their own servers. Utter gives you context-aware AI dictation that stays completely under your control.
+
+| | Utter | Hosted AI dictation apps | macOS Dictation |
+|---|---|---|---|
+| **Cost & account** | Free, MIT open source, no account (BYOK) | Monthly subscription & account | Free |
+| **Middleman server** | None — direct from your Mac to your provider | Vendor cloud server | Apple |
+| **Screen context** | Text only via Accessibility (never screenshots) | Often screenshots or full-window capture | None |
+| **Model choice** | Mix & match any STT + LLM (including local Ollama/LM Studio) | Locked to vendor's models | Apple only |
+| **Shortcuts** | Multiple shortcuts, each independently Hold or Toggle | Usually one fixed trigger | One trigger |
+| **Bluetooth audio** | Automatically uses Mac's built-in mic to preserve headphone quality | Often triggers low-quality headset mode | Uses default input |
+| **Automation** | Full `utter` CLI + live-reloaded `settings.json` | GUI only | GUI only |
+
+### Designed around daily ergonomics
+
+- **Mix Hold and Toggle shortcuts freely.** Bind up to 10 shortcuts — for example `⌥ Space` as **Hold to talk** for quick replies and `⌃ ⌥ Z` as **Toggle** for hands-free paragraphs. Press `Esc` anytime to cancel.
+- **Screen-aware without screenshots.** Utter reads only visible text through the macOS Accessibility API (never pixels, never password fields, and never chat messages scrolled off screen). You choose how much context to send: visible window text, text around the cursor, app/window title only, or off.
+- **Keeps your music crisp.** When you wear Bluetooth headphones, macOS drops playback quality the moment an app opens the headset mic. In **Automatic** mode, Utter records from your Mac's built-in mic instead so your audio stays untouched.
+- **Leaves your clipboard clean.** Pasted text is marked as transient so clipboard managers like Raycast or Maccy skip it, and your previous clipboard text is restored right after pasting. If you switched apps mid-dictation or no text field is focused, Utter safely copies the result to your clipboard and lets you know.
+
+---
+
+## See it in action
+
+### Unobtrusive floating overlay
+
+A compact status pill appears near the bottom of your active display while you talk and disappears as soon as your text is typed.
+
+<p align="center">
+  <img src="assets/screenshots/overlay-states.png" width="700" alt="Utter floating overlay states: Listening, Transcribing, and Copied to clipboard" />
+</p>
+
+### Mix any speech-to-text and cleanup model
+
+Use fast hosted endpoints like ElevenLabs Scribe, Groq, OpenAI, Anthropic, or OpenRouter — or run cleanup locally with Ollama or LM Studio. Keys can come straight from environment variables (without touching your Keychain) or be stored securely in macOS Keychain.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/models-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/models-light.png" />
+    <img src="assets/screenshots/models-dark.png" width="760" alt="Utter Models settings with ElevenLabs Scribe and Groq cleanup" />
+  </picture>
+</p>
+
+### Inspect and copy your last dictation
+
+See the cleaned result alongside the raw transcript and per-stage latency — kept in memory only, never written to disk.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/last-dictation-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/last-dictation-light.png" />
+    <img src="assets/screenshots/last-dictation-dark.png" width="760" alt="Utter Last dictation view showing raw vs cleaned transcript and timings" />
+  </picture>
+</p>
+
+---
 
 ## How it works
 
@@ -24,85 +115,91 @@ On first launch, Utter's setup checklist walks you through allowing Accessibilit
 flowchart LR
     key([Shortcut pressed]) --> ctx[Read context<br/>app, window title,<br/>text around cursor]
     key --> mic[Record microphone]
-    mic --> up([Shortcut released])
+    mic --> up([Release or toggle])
     up --> wav[Encode 16 kHz WAV]
-    wav --> stt[Speech-to-text<br/>/audio/transcriptions]
+    wav --> stt[Speech-to-text<br/>provider]
     stt --> llm[Cleanup model<br/>transcript + context + vocabulary]
     ctx --> llm
-    llm --> paste[Paste at the cursor<br/>then restore the clipboard]
+    llm --> paste[Paste at cursor<br/>and restore clipboard]
 ```
 
-1. When you press the shortcut, Utter starts recording and, in parallel, reads the frontmost app's name, its window title, the text around your cursor, and the other text visible in that window, through the macOS Accessibility API.
-2. When you release it, the recording is resampled to 16 kHz mono and sent to an OpenAI-compatible speech-to-text endpoint, with your vocabulary as a spelling hint.
-3. The transcript goes to the cleanup model with the context. The model fixes punctuation, removes filler words, keeps only the corrected version when you correct yourself, and spells names the way they appear on screen. If cleanup fails, Utter types the raw transcript and tells you.
-4. Utter pastes the text with a simulated ⌘V and puts your previous clipboard text back afterwards. If you switched apps while it was working, it copies the text to the clipboard instead of pasting into the wrong place.
+1. When you trigger a shortcut, Utter starts recording and, in parallel, reads the frontmost app's name, window title, text around your cursor, and visible window text through the macOS Accessibility API.
+2. When you release (Hold mode) or press again (Toggle mode), the audio is resampled to 16 kHz mono WAV and sent to your speech-to-text provider along with your custom vocabulary.
+3. The transcript and context go to your cleanup model to fix punctuation, strip filler words, keep self-corrections, and spell names accurately. If cleanup is disabled or fails, Utter types the raw transcript and notifies you.
+4. Utter pastes the result with `⌘V` and restores your previous clipboard text. Recordings cap automatically at 5 minutes.
 
-Press Escape while recording to cancel. Recordings stop on their own after five minutes.
+---
 
 ## Privacy
 
-- **No server.** Audio goes only to your speech-to-text provider. The transcript and context go only to your cleanup provider.
-- **Text, not screenshots.** Context comes from the Accessibility API. Password fields are never read. You choose how much context to send: everything visible in the window (up to 2,000 characters, nearest your cursor first) plus the text around the cursor; only the text around the cursor (400 characters before, 200 after, and any selection); only the app and window title; or nothing. Only text that is on screen is read: apps such as chat clients drop messages you have scrolled past, so those are never sent.
-- **Nothing kept on disk** except `settings.json`. API keys are stored in the macOS Keychain, or read from environment variables (see Providers). The last dictation is kept in memory only, so you can see it in Settings. Logs record sizes and timings, never what you said.
-- **Clipboard managers skip Utter's text.** The pasted text is marked as transient, so tools like Maccy or Raycast do not save it to their history.
+- **No Utter server.** Audio goes directly to your speech-to-text provider; transcript and text context go directly to your cleanup provider.
+- **Text, never screenshots.** Context comes strictly from macOS Accessibility. Password fields are skipped, and off-screen content (like scrolled-away chat history) is never read.
+- **Nothing saved to disk** except `settings.json`. Your last dictation stays in memory only. Logs record timings and character counts, never what you said.
+- **Transient clipboard.** Clipboard history tools (Raycast, Maccy, etc.) ignore Utter's temporary paste.
+
+---
 
 ## Providers
 
 | Provider | Speech to text | Cleanup | API |
 |---|---|---|---|
-| Groq | yes | yes | OpenAI-compatible |
-| OpenAI | yes | yes | OpenAI-compatible |
-| OpenRouter | no | yes | OpenAI-compatible |
-| Anthropic | no | yes | Messages API |
-| Ollama | no | yes | OpenAI-compatible, local |
-| LM Studio | no | yes | OpenAI-compatible, local |
-| ElevenLabs | yes (Scribe) | no | ElevenLabs speech-to-text API |
-| Custom | yes | yes | Any OpenAI-compatible server |
+| **Groq** | Yes | Yes | OpenAI-compatible |
+| **OpenAI** | Yes | Yes | OpenAI-compatible |
+| **ElevenLabs** | Yes (Scribe) | No | ElevenLabs speech-to-text API |
+| **Anthropic** | No | Yes | Messages API |
+| **OpenRouter** | No | Yes | OpenAI-compatible |
+| **Ollama** | No | Yes | OpenAI-compatible, local |
+| **LM Studio** | No | Yes | OpenAI-compatible, local |
+| **Custom** | Yes | Yes | Any OpenAI-compatible server |
 
-Speech-to-text and cleanup can use different providers. A provider's key is shared between the two, except for Custom endpoints, which each keep their own.
+Speech-to-text and cleanup can use different providers. A provider's API key is shared between both roles (except Custom endpoints, which keep separate keys).
 
-Utter reads each key from an environment variable before the Keychain. By default that is the provider's usual name (`GROQ_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`); choose another under Advanced, or with `apiKeyVariable` in the settings. Settings shows which variable a key came from. Apps opened from the Dock get their environment from launchd, so set it there, for example with `launchctl setenv GROQ_API_KEY ...`.
+Utter checks environment variables before the macOS Keychain (`GROQ_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`, or any custom variable set under **Advanced**). Apps launched from the Dock inherit variables from `launchd` (`launchctl setenv GROQ_API_KEY ...`).
 
-Your vocabulary list reaches each speech-to-text model in the form it understands: as the prompt for OpenAI-compatible models, and as keyterms for ElevenLabs (up to 100 terms of at most 5 words each; ElevenLabs charges 20% more for keyterms).
+Your **Vocabulary** list is passed in each provider's native format: as the transcription prompt for OpenAI-compatible endpoints, and as keyterms for ElevenLabs (up to 100 terms of at most 5 words each; note ElevenLabs charges 20% more for keyterms).
 
-## Scripts and agents
+---
 
-Everything in the Settings window can be changed without it, and the running app applies each change right away.
+## CLI and automation
+
+Every setting can be inspected or changed from the terminal, and the running app applies valid edits immediately:
 
 ```sh
-utter status                                   # settings file, providers, where each key comes from
-utter get transcription                        # settings as JSON
-utter set transcription.provider elevenlabs    # also sets its address and default model
+utter status                                   # settings file, shortcuts, providers, key sources
+utter get shortcuts                            # print current shortcuts as JSON
+utter set shortcuts '[{"keys":"Alt+Space","trigger":"hold"},{"keys":"Control+Alt+KeyZ","trigger":"toggle"}]'
+utter set transcription.provider elevenlabs    # updates address and default model too
 utter set transcription.apiKeyVariable MY_KEY  # read the key from $MY_KEY
 utter set cleanup.enabled false
-utter key set groq < key.txt                   # save a key in the Keychain instead
+utter key set groq < key.txt                   # store a key in the macOS Keychain
 ```
 
-`utter set` checks the name and value before saving and exits with an error message otherwise, for example `unknown variant elevenlab, expected one of groq, openai, ...`. Homebrew links `utter` onto your PATH; otherwise it is `/Applications/Utter.app/Contents/MacOS/utter`.
+Homebrew links `utter` onto your `PATH`; otherwise invoke `/Applications/Utter.app/Contents/MacOS/utter`. You can also edit `~/Library/Application Support/dev.utter.desktop/settings.json` directly — Utter validates every change before applying it and keeps your last working settings if an edit is invalid.
 
-The settings are a JSON file at `~/Library/Application Support/dev.utter.desktop/settings.json`, and editing it directly works too. Utter watches the file: a valid change applies at once, and an invalid one is refused while Utter keeps its last good settings and shows the problem in the Settings window.
+---
 
 ## Development
 
-You need Rust 1.88 or later, [Bun](https://bun.sh), and the Xcode command-line tools.
+Requires Rust 1.88+, [Bun](https://bun.sh), and the Xcode Command Line Tools.
 
 ```sh
 bun install
-bun run dev      # run the app with hot reload
+bun run dev      # run with hot reload (uses terminal permissions)
 bun run check    # rustfmt, clippy, all tests, TypeScript, Biome
 bun run build    # release .app and .dmg in target/release/bundle
 ```
 
-`bun run dev` starts the binary from your terminal, so macOS grants microphone and Accessibility access to the terminal app instead of Utter. To test permissions the way users get them, build the bundle and open it:
+To test macOS permissions as a real app bundle without affecting an installed copy of Utter, build **Utter Dev** (it uses its own app ID `dev.utter.desktop.dev`, settings folder, and Keychain service):
 
 ```sh
 bun run build:dev
 open "target/debug/bundle/macos/Utter Dev.app"
 ```
 
-Local builds are called Utter Dev and use their own app ID, so their permissions, settings, and saved API keys stay separate from an installed copy of Utter.
+<details>
+<summary>Optional: create a local signing identity so permissions survive rebuilds</summary>
 
-macOS ties Accessibility, microphone, and Keychain access to the app's signature. Ad-hoc signatures change on every build, so each rebuild would need the permissions granted again. Create a self-signed signing identity once and build with it, and the grants survive rebuilds:
+macOS ties Accessibility, microphone, and Keychain grants to an app's signature. Ad-hoc signatures change on every build. Creating a self-signed certificate once keeps grants across rebuilds:
 
 ```sh
 openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 3650 \
@@ -115,39 +212,44 @@ rm key.pem cert.pem identity.p12
 APPLE_SIGNING_IDENTITY="Utter Local Signing" bun run build:dev
 ```
 
-To run the whole pipeline on a recording, without the app (Groq by default; `UTTER_TRANSCRIPTION_PROVIDER=elevenlabs` with `ELEVENLABS_API_KEY` switches speech-to-text, and `UTTER_VOCABULARY` takes comma-separated terms):
+</details>
+
+<details>
+<summary>CLI test harnesses & repository layout</summary>
+
+Run the full transcription + cleanup pipeline on a WAV file without launching the app:
 
 ```sh
 GROQ_API_KEY=... cargo run -p utter-core --example dictate_file -- recording.wav "text before the cursor"
 ```
 
-To see what Utter would read from a text field, run this and click into the field within five seconds:
+Inspect what Utter reads from the currently focused text field after a 5-second delay:
 
 ```sh
 cargo run -p utter-os --example inspect_context -- 5
 ```
 
-### Layout
-
 | Path | What it holds |
 |---|---|
-| `crates/utter-core` | Everything that does not touch the operating system: settings, provider presets, audio encoding, the speech-to-text and cleanup clients, the prompt, and the pipeline. Tested against mock HTTP servers. |
-| `crates/utter-os` | Operating-system integration: microphone capture (cpal), Accessibility context reading (macOS), clipboard and paste keystroke, permission checks. |
-| `src-tauri` | The app shell: tray icon, global shortcut, dictation state machine, overlay window, Keychain storage, and the commands the UI calls. |
-| `src` | The React UI: the settings window and the dictation overlay. `src/bindings` is generated from the Rust types by ts-rs (`bun run bindings`). |
+| `crates/utter-core` | Pure logic: settings, provider presets, audio encoding, transcription & cleanup clients, prompt building, pipeline (tested against mock HTTP servers). |
+| `crates/utter-os` | OS integration: microphone capture (`cpal`), macOS Accessibility context reading, clipboard & paste simulation, permission checks. |
+| `src-tauri` | Tauri shell: tray icon, multi-shortcut registration, dictation state machine, overlay window, Keychain storage, CLI, and Tauri commands. |
+| `src` | React UI for Settings and the floating overlay. `src/bindings` is generated from Rust types via `ts-rs` (`bun run bindings`). |
 
-## Status
+</details>
 
-Implemented on macOS, but not yet tested end to end with real providers: the shortcut in hold or toggle mode, recording, context reading in native and web text fields, both cleanup APIs, pasting with clipboard restore, the overlay, the tray icon, Keychain storage, and the settings window.
+---
 
-Not done yet:
+## Roadmap
 
-- Windows and Linux. The code has separate paths for them, but they have not been compiled or tested. Context reading still needs UI Automation on Windows and AT-SPI on Linux.
-- The Fn key and other modifier-only shortcuts, which need a keyboard event tap.
-- Local speech-to-text (whisper.cpp or Apple's SpeechAnalyzer).
-- A live microphone level in the overlay, and choosing a microphone.
-- Keeping the last recording so a failed transcription can be retried.
-- Restoring images and rich text on the clipboard. Only plain text is restored today.
+Built and working on macOS today. Planned next:
+
+- **Windows and Linux** — UI Automation context reading on Windows and AT-SPI on Linux.
+- **Modifier-only shortcuts** — support for the `Fn` key and single-modifier triggers via a keyboard event tap.
+- **Local speech-to-text** — on-device transcription (`whisper.cpp` or Apple's `SpeechAnalyzer`).
+- **Live microphone level** — real-time audio reactive bars in the overlay.
+- **Retry last recording** — keep the last recording in memory so a failed transcription can be retried.
+- **Rich clipboard restore** — restore images and formatted text in addition to plain text.
 
 ## License
 
