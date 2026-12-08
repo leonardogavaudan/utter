@@ -28,31 +28,72 @@ export function Overlay() {
       return null;
     case "recording":
       return (
-        <div className="pill" role="status">
-          <span className="recording-dot" />
+        <div className="pill is-recording" role="status">
+          <span className="recording-dot" aria-hidden="true" />
           <span className="bars" aria-hidden="true">
             <i />
             <i />
             <i />
             <i />
+            <i />
           </span>
-          Listening
+          <span className="pill-label">Listening</span>
         </div>
       );
     case "processing":
       return (
-        <div className="pill" role="status">
+        <div className="pill is-processing" role="status">
           <span className="spinner" aria-hidden="true" />
-          Transcribing
+          <span className="pill-label is-shimmer">Transcribing</span>
         </div>
       );
-    case "notice":
+    case "notice": {
+      const tone = noticeTone(view.notice);
       return (
-        <div className={`pill${view.notice.kind === "failed" ? " is-error" : ""}`} role="alert">
-          {describeNotice(view.notice)}
+        <div className={`pill is-${tone}`} role="alert">
+          <NoticeIcon tone={tone} />
+          <span className="pill-label">{describeNotice(view.notice)}</span>
         </div>
       );
+    }
   }
+}
+
+type NoticeTone = "success" | "warning" | "error";
+
+function noticeTone(notice: Notice): NoticeTone {
+  switch (notice.kind) {
+    case "copied":
+      return "success";
+    case "noSpeech":
+    case "cleanupSkipped":
+      return "warning";
+    case "failed":
+      return "error";
+  }
+}
+
+function NoticeIcon({ tone }: { tone: NoticeTone }) {
+  if (tone === "success") {
+    return (
+      <svg className="pill-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path
+          d="M3.5 8.5 6.5 11.5 12.5 4.8"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg className="pill-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M8 5.2v3.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="8" cy="11" r="0.85" fill="currentColor" />
+    </svg>
+  );
 }
 
 function describeNotice(notice: Notice): string {
@@ -77,6 +118,6 @@ function describeCopyReason(reason: CopyReason): string {
     case "pasteFailed":
       return "Copied. Press ⌘V to paste";
     case "noTextField":
-      return "No text field found, so it's on your clipboard";
+      return "No text field found, copied to clipboard";
   }
 }

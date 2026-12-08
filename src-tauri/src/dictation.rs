@@ -4,9 +4,11 @@ use std::thread;
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
+use tauri_plugin_global_shortcut::Shortcut;
 use utter_core::audio::MAX_RECORDING_DURATION;
 use utter_core::context::{ContextMode, TextContext};
 use utter_core::pipeline;
+use utter_core::settings::TriggerMode;
 use utter_os::recorder::ActiveRecording;
 
 use crate::delivery::{self, Delivery};
@@ -20,6 +22,20 @@ const CONTEXT_DEADLINE: Duration = Duration::from_millis(500);
 
 static NEXT_RECORDING_ID: AtomicU64 = AtomicU64::new(1);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ActiveTrigger {
+    Hold(Shortcut),
+    Toggle(Shortcut),
+}
+
+impl ActiveTrigger {
+    fn shortcut(self) -> Shortcut {
+        match self {
+            ActiveTrigger::Hold(shortcut) | ActiveTrigger::Toggle(shortcut) => shortcut,
+        }
+    }
+}
+
 pub enum Session {
     Idle,
     Recording(Recording),
@@ -28,6 +44,7 @@ pub enum Session {
 
 pub struct Recording {
     id: u64,
+    trigger: ActiveTrigger,
     audio: ActiveRecording,
     context: mpsc::Receiver<TextContext>,
     target_pid: Option<i32>,
@@ -43,7 +60,41 @@ impl Session {
     }
 }
 
-pub fn start(app: &AppHandle) {
+pub fn handle_shortcut(app: &AppHandle, shortcut: Shortcut, mode: TriggerMode, pressed: bool) {
+    enum Action {
+        Start(ActiveTrigger),
+        Finish,
+        Ignore,
+    }
+    let action = {
+        let state = app.state::<AppState>();
+        let session = state.session();
+        match (&*session, mode, pressed) {
+            (Session::Idle, TriggerMode::Hold, true) => {
+                Action::Start(ActiveTrigger::Hold(shortcut))
+            }
+            (Session::Idle, TriggerMode::Toggle, true) => {
+                Action::Start(ActiveTrigger::Toggle(shortcut))
+            }
+            (Session::Recording(recording), _, false) => match recording.trigger {
+                ActiveTrigger::Hold(started) if started == shortcut => Action::Finish,
+                _ => Action::Ignore,
+            },
+            (Session::Recording(recording), TriggerMode::Toggle, true) => match recording.trigger {
+                ActiveTrigger::Toggle(_) => Action::Finish,
+                ActiveTrigger::Hold(_) => Action::Ignore,
+            },
+            _ => Action::Ignore,
+        }
+    };
+    match action {
+        Action::Start(trigger) => start(app, trigger),
+        Action::Finish => finish(app),
+        Action::Ignore => {}
+    }
+}
+
+pub fn start(app: &AppHandle, trigger: ActiveTrigger) {
     let state = app.state::<AppState>();
     let mut session = state.session();
     if !matches!(*session, Session::Idle) {
@@ -60,12 +111,13 @@ pub fn start(app: &AppHandle) {
             let id = NEXT_RECORDING_ID.fetch_add(1, Ordering::Relaxed);
             *session = Session::Recording(Recording {
                 id,
+                trigger,
                 audio,
                 context,
                 target_pid,
             });
             drop(session);
-            shortcut::enable_cancel(app);
+            shortcut::enable_cancel(app, trigger.shortcut());
             events::phase_changed(app, Phase::Recording);
             stop_after_max_duration(app, id);
         }
@@ -93,15 +145,6 @@ pub fn cancel(app: &AppHandle) {
     shortcut::disable_cancel(app);
     thread::spawn(move || drop(recording.audio.stop()));
     events::finished(app, None);
-}
-
-pub fn toggle(app: &AppHandle) {
-    let phase = app.state::<AppState>().session().phase();
-    match phase {
-        Phase::Idle => start(app),
-        Phase::Recording => finish(app),
-        Phase::Processing => {}
-    }
 }
 
 fn finish_recording(app: &AppHandle, only_id: Option<u64>) {

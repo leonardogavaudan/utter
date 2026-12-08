@@ -5,7 +5,7 @@ import type { Settings } from "../bindings/Settings";
 
 const PERMISSION_POLL_MS = 2_000;
 
-export function SetupChecklist({ settings }: { settings: Settings }) {
+export function SetupChecklist({ settings, onOpenModels }: { settings: Settings; onOpenModels: () => void }) {
   const [permissions, setPermissions] = useState<Permissions | null>(null);
   const [hasTranscriptionKey, setHasTranscriptionKey] = useState<boolean | null>(null);
 
@@ -38,12 +38,15 @@ export function SetupChecklist({ settings }: { settings: Settings }) {
 
   return (
     <section className="setup" aria-label="Setup">
-      <h2>Finish setting up</h2>
+      <header className="setup-header">
+        <h2>Finish setting up</h2>
+        <p className="section-description">Complete these steps to start dictating anywhere on your Mac.</p>
+      </header>
       <ol>
         <li className={permissions.accessibility ? "is-done" : undefined}>
           <div>
             <strong>Allow Accessibility access</strong>
-            <p className="step-detail">Utter needs it to paste your words and to read the text around your cursor.</p>
+            <p className="step-detail">Utter needs it to paste your words and read the text around your cursor.</p>
           </div>
           {!permissions.accessibility && (
             <span className="inline">
@@ -59,8 +62,13 @@ export function SetupChecklist({ settings }: { settings: Settings }) {
         <li className={hasTranscriptionKey ? "is-done" : undefined}>
           <div>
             <strong>Add a speech-to-text API key</strong>
-            <p className="step-detail">Paste it under Speech to text below. Groq has a free tier.</p>
+            <p className="step-detail">Add your key under Models. Groq has a free tier.</p>
           </div>
+          {!hasTranscriptionKey && (
+            <button type="button" className="quiet" onClick={onOpenModels}>
+              Open Models
+            </button>
+          )}
         </li>
         <li className={microphoneGranted ? "is-done" : undefined}>
           <div>

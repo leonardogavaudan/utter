@@ -6,7 +6,7 @@ use clap::{Parser, Subcommand};
 use serde::Serialize;
 use serde_json::Value;
 use utter_core::providers::{ProviderId, Role};
-use utter_core::settings::Settings;
+use utter_core::settings::{Settings, ShortcutBinding, TriggerMode};
 
 const SUBCOMMANDS: [&str; 9] = [
     "get",
@@ -40,7 +40,7 @@ enum Command {
     Get { name: Option<String> },
     #[command(
         about = "Change one setting",
-        after_help = "Examples:\n  utter set transcription.provider elevenlabs\n  utter set transcription.apiKeyVariable MY_ELEVENLABS_KEY\n  utter set cleanup.enabled false\n  utter set vocabulary '[\"Tauri\", \"Siobhan\"]'\n\nValues are read as JSON when they parse (true, null, 3, [...]) and as text otherwise.\nChoosing a provider also sets its address and default model, and resets apiKeyVariable\nto that provider's usual variable."
+        after_help = "Examples:\n  utter set shortcuts '[{\"keys\":\"Alt+Space\",\"trigger\":\"hold\"},{\"keys\":\"Control+Alt+KeyZ\",\"trigger\":\"toggle\"}]'\n  utter set transcription.provider elevenlabs\n  utter set transcription.apiKeyVariable MY_ELEVENLABS_KEY\n  utter set cleanup.enabled false\n  utter set vocabulary '[\"Tauri\", \"Siobhan\"]'\n\nValues are read as JSON when they parse (true, null, 3, [...]) and as text otherwise.\nChoosing a provider also sets its address and default model, and resets apiKeyVariable\nto that provider's usual variable."
     )]
     Set { name: String, value: String },
     #[command(about = "Show the settings file and where each API key comes from")]
@@ -85,6 +85,7 @@ struct Status {
     version: &'static str,
     settings_file: PathBuf,
     settings_error: Option<String>,
+    shortcuts: Vec<ShortcutBinding>,
     transcription: EndpointStatus,
     cleanup: Option<EndpointStatus>,
 }
@@ -211,6 +212,7 @@ fn read_status(paths: &Paths) -> Status {
         version: env!("CARGO_PKG_VERSION"),
         settings_file: paths.settings.clone(),
         settings_error,
+        shortcuts: settings.shortcuts,
         transcription: EndpointStatus {
             provider: settings.transcription.provider,
             model: settings.transcription.model.clone(),
@@ -232,6 +234,20 @@ fn print_status(status: &Status) {
     if let Some(error) = &status.settings_error {
         println!("  Problem: {error}");
         println!("  Utter keeps its last good settings until this is fixed.");
+    }
+    if !status.shortcuts.is_empty() {
+        let formatted: Vec<String> = status
+            .shortcuts
+            .iter()
+            .map(|binding| {
+                let mode = match binding.trigger {
+                    TriggerMode::Hold => "hold",
+                    TriggerMode::Toggle => "toggle",
+                };
+                format!("{} ({mode})", binding.keys)
+            })
+            .collect();
+        println!("Shortcuts: {}", formatted.join(", "));
     }
     print_endpoint("Speech to text", Some(&status.transcription));
     print_endpoint("Cleanup", status.cleanup.as_ref());

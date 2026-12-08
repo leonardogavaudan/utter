@@ -89,15 +89,13 @@ fn reload(app: &AppHandle) {
 
 fn apply(app: &AppHandle, next: Settings) {
     let state = app.state::<AppState>();
-    let previous_shortcut = state.settings().shortcut.clone();
-    if next.shortcut != previous_shortcut {
-        match shortcut::register(app, Some(&previous_shortcut), &next.shortcut) {
-            Ok(()) => *state.shortcut_error() = None,
-            Err(error) => {
-                log::warn!("could not register the new dictation shortcut: {error}");
-                *state.shortcut_error() = Some(error.to_string());
-            }
+    let previous_shortcuts = state.settings().shortcuts.clone();
+    if next.shortcuts != previous_shortcuts || state.shortcut_error().is_some() {
+        let error = shortcut::sync_best_effort(app, &next.shortcuts);
+        if let Some(message) = &error {
+            log::warn!("could not register all dictation shortcuts: {message}");
         }
+        *state.shortcut_error() = error;
     }
     *state.settings_mut() = next.clone();
     events::settings_changed(app, &next);

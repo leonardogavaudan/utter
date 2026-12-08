@@ -16,11 +16,11 @@ export function Section({
   return (
     <section className="section">
       <header className="section-header">
-        <div>
+        <div className="section-heading">
           <h2>{title}</h2>
           {description && <p className="section-description">{description}</p>}
         </div>
-        {action}
+        {action && <div className="section-action">{action}</div>}
       </header>
       <div className="section-body">{children}</div>
     </section>
@@ -84,14 +84,16 @@ export function Segmented<T extends string>({
   options,
   onChange,
   control,
+  compact,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
   control: ControlProps;
+  compact?: boolean;
 }) {
   return (
-    <fieldset className="segmented" {...control}>
+    <fieldset className={`segmented${compact ? " is-compact" : ""}`} {...control}>
       {options.map((option) => (
         <label key={option.value}>
           <input

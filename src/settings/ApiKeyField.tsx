@@ -60,7 +60,14 @@ export function ApiKeyField({
         label={label}
         hint={`Utter reads this key from the ${source.variable} environment variable, so it never touches your Keychain.`}
       >
-        {(control) => <input {...control} type="text" readOnly value={`From ${source.variable}`} />}
+        {(control) => (
+          <output className="env-badge" id={control.id}>
+            <span className="env-dot" aria-hidden="true" />
+            <span>
+              Loaded from <code>{source.variable}</code>
+            </span>
+          </output>
+        )}
       </Field>
     );
   }

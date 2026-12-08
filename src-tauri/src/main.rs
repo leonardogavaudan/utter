@@ -86,9 +86,9 @@ fn main() {
             if let Err(error) = settings_file::watch(app.handle()) {
                 log::warn!("Utter will not notice edits to its settings file: {error}");
             }
-            if let Err(error) = shortcut::register(app.handle(), None, &settings.shortcut) {
-                log::error!("could not register the dictation shortcut: {error}");
-                *app.state::<AppState>().shortcut_error() = Some(error.to_string());
+            if let Some(error) = shortcut::sync_best_effort(app.handle(), &settings.shortcuts) {
+                log::error!("could not register all dictation shortcuts: {error}");
+                *app.state::<AppState>().shortcut_error() = Some(error);
                 needs_setup = true;
             }
 

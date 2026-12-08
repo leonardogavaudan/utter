@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, events } from "../api";
 import type { Dictation } from "../bindings/Dictation";
 import { useTauriEvent } from "../useTauriEvent";
+import { CheckIcon, CopyIcon, MicIcon } from "./Icons";
 
 const COPY_FEEDBACK_MS = 2_000;
 
@@ -28,7 +29,15 @@ export function LastDictation() {
   }, [copyState]);
 
   if (!dictation) {
-    return <p className="empty">Your most recent dictation shows up here. It is kept in memory only.</p>;
+    return (
+      <div className="empty-state">
+        <span className="empty-state-icon">
+          <MicIcon />
+        </span>
+        <span className="empty-state-title">No dictation yet</span>
+        <p>Your most recent dictation shows up here with timings and a one-click copy button. Kept in memory only.</p>
+      </div>
+    );
   }
 
   const text = dictation.text.trim();
@@ -42,24 +51,46 @@ export function LastDictation() {
 
   return (
     <div className="last-dictation">
-      <blockquote>{text || "Nothing was typed."}</blockquote>
+      <div className="transcript-card">
+        <div className="transcript-header">
+          <span className="transcript-badge">{cleaned ? "Cleaned transcript" : "Transcript"}</span>
+          {text && (
+            <button type="button" className="copy-button" onClick={copy}>
+              {copyState === "copied" ? <CheckIcon /> : <CopyIcon />}
+              {copyState === "copied" ? "Copied" : copyState === "failed" ? "Could not copy" : "Copy"}
+            </button>
+          )}
+        </div>
+        <blockquote>{text || "Nothing was typed."}</blockquote>
+      </div>
+
       {cleaned && (
-        <p className="raw">
-          <span>Heard:</span> {dictation.rawTranscript}
-        </p>
+        <div className="raw-card">
+          <span className="raw-label">Raw audio transcript</span>
+          <p>{dictation.rawTranscript}</p>
+        </div>
       )}
+
       {dictation.cleanupError && (
-        <p className="is-error">Cleanup failed, so the raw transcript was typed: {dictation.cleanupError}</p>
+        <div className="inline-alert is-error" role="alert">
+          Cleanup failed, so the raw transcript was typed: {dictation.cleanupError}
+        </div>
       )}
-      <div className="last-dictation-footer">
-        <p className="timings">
-          {dictation.audioSeconds.toFixed(1)} s of audio · speech-to-text {dictation.transcriptionMs} ms
-          {dictation.cleanupMs !== null && ` · cleanup ${dictation.cleanupMs} ms`}
-        </p>
-        {text && (
-          <button type="button" className="quiet" onClick={copy}>
-            {copyState === "copied" ? "Copied" : copyState === "failed" ? "Could not copy" : "Copy"}
-          </button>
+
+      <div className="metric-row">
+        <span className="metric-chip">
+          <span className="metric-label">Audio</span>
+          <strong>{dictation.audioSeconds.toFixed(1)}s</strong>
+        </span>
+        <span className="metric-chip">
+          <span className="metric-label">Speech to text</span>
+          <strong>{dictation.transcriptionMs} ms</strong>
+        </span>
+        {dictation.cleanupMs !== null && (
+          <span className="metric-chip">
+            <span className="metric-label">Cleanup</span>
+            <strong>{dictation.cleanupMs} ms</strong>
+          </span>
         )}
       </div>
     </div>

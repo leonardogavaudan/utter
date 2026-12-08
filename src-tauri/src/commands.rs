@@ -63,18 +63,19 @@ pub fn save_settings(
 ) -> AppResult<Settings> {
     let settings = settings.normalized();
     settings.validate()?;
-    let previous_shortcut = state.settings().shortcut.clone();
-    let shortcut_changed = settings.shortcut != previous_shortcut;
-    if shortcut_changed {
-        shortcut::register(&app, Some(&previous_shortcut), &settings.shortcut)?;
+    let previous_shortcuts = state.settings().shortcuts.clone();
+    let had_shortcut_error = state.shortcut_error().is_some();
+    let shortcuts_changed = settings.shortcuts != previous_shortcuts;
+    if shortcuts_changed || had_shortcut_error {
+        shortcut::register_all(&app, &settings.shortcuts)?;
     }
     if let Err(error) = settings.save(&state.settings_path) {
-        if shortcut_changed {
-            let _ = shortcut::register(&app, Some(&settings.shortcut), &previous_shortcut);
+        if shortcuts_changed {
+            let _ = shortcut::register_all(&app, &previous_shortcuts);
         }
         return Err(error.into());
     }
-    if shortcut_changed {
+    if shortcuts_changed || had_shortcut_error {
         *state.shortcut_error() = None;
     }
     *state.settings_mut() = settings.clone();

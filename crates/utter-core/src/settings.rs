@@ -10,6 +10,8 @@ use crate::context::ContextMode;
 use crate::providers::{ProviderId, Role};
 use crate::{Error, Result};
 
+pub const DEFAULT_SHORTCUT: &str = "Alt+Space";
+pub const MAX_SHORTCUTS: usize = 10;
 pub const MAX_VOCABULARY_TERMS: usize = 200;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -19,6 +21,28 @@ pub enum TriggerMode {
     #[default]
     Hold,
     Toggle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ShortcutBinding {
+    pub keys: String,
+    #[serde(default)]
+    pub trigger: TriggerMode,
+}
+
+impl ShortcutBinding {
+    pub fn new(keys: impl Into<String>, trigger: TriggerMode) -> ShortcutBinding {
+        ShortcutBinding {
+            keys: keys.into(),
+            trigger,
+        }
+    }
+}
+
+fn default_shortcuts() -> Vec<ShortcutBinding> {
+    vec![ShortcutBinding::new(DEFAULT_SHORTCUT, TriggerMode::Hold)]
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -105,12 +129,11 @@ impl Default for CleanupSettings {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", default)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Settings {
-    pub shortcut: String,
-    pub trigger: TriggerMode,
+    pub shortcuts: Vec<ShortcutBinding>,
     pub context: ContextMode,
     pub microphone: Option<String>,
     pub transcription: TranscriptionSettings,
@@ -118,11 +141,47 @@ pub struct Settings {
     pub vocabulary: Vec<String>,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct RawSettings {
+    shortcuts: Option<Vec<ShortcutBinding>>,
+    shortcut: Option<String>,
+    trigger: Option<TriggerMode>,
+    context: ContextMode,
+    microphone: Option<String>,
+    transcription: TranscriptionSettings,
+    cleanup: CleanupSettings,
+    vocabulary: Vec<String>,
+}
+
+impl<'de> Deserialize<'de> for Settings {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let raw = RawSettings::deserialize(deserializer)?;
+        let shortcuts = match raw.shortcuts {
+            Some(shortcuts) => shortcuts,
+            None if raw.shortcut.is_some() || raw.trigger.is_some() => vec![ShortcutBinding::new(
+                raw.shortcut.unwrap_or_else(|| DEFAULT_SHORTCUT.to_owned()),
+                raw.trigger.unwrap_or_default(),
+            )],
+            None => default_shortcuts(),
+        };
+        Ok(Settings {
+            shortcuts,
+            context: raw.context,
+            microphone: raw.microphone,
+            transcription: raw.transcription,
+            cleanup: raw.cleanup,
+            vocabulary: raw.vocabulary,
+        })
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            shortcut: "Alt+Space".to_owned(),
-            trigger: TriggerMode::default(),
+            shortcuts: default_shortcuts(),
             context: ContextMode::default(),
             microphone: None,
             transcription: TranscriptionSettings::default(),
@@ -196,7 +255,9 @@ impl Settings {
     }
 
     pub fn normalized(mut self) -> Settings {
-        self.shortcut = self.shortcut.trim().to_owned();
+        for binding in &mut self.shortcuts {
+            binding.keys = binding.keys.trim().to_owned();
+        }
         self.transcription.base_url = self
             .transcription
             .base_url
@@ -232,8 +293,27 @@ impl Settings {
     }
 
     pub fn validate(&self) -> Result<()> {
-        if self.shortcut.is_empty() {
-            return Err(Error::Settings("choose a keyboard shortcut".to_owned()));
+        if self.shortcuts.is_empty() {
+            return Err(Error::Settings(
+                "add at least one keyboard shortcut".to_owned(),
+            ));
+        }
+        if self.shortcuts.len() > MAX_SHORTCUTS {
+            return Err(Error::Settings(format!(
+                "at most {MAX_SHORTCUTS} keyboard shortcuts are supported"
+            )));
+        }
+        let mut seen_shortcuts = std::collections::HashSet::new();
+        for binding in &self.shortcuts {
+            if binding.keys.is_empty() {
+                return Err(Error::Settings("choose a keyboard shortcut".to_owned()));
+            }
+            if !seen_shortcuts.insert(binding.keys.to_lowercase()) {
+                return Err(Error::Settings(format!(
+                    "the shortcut \"{}\" is listed more than once",
+                    binding.keys
+                )));
+            }
         }
         if !self.transcription.provider.supports(Role::Transcription) {
             return Err(Error::Settings(format!(
@@ -361,7 +441,10 @@ mod tests {
         let directory = tempfile::tempdir().expect("temp dir");
         let path = directory.path().join("nested").join("settings.json");
         let settings = Settings {
-            trigger: TriggerMode::Toggle,
+            shortcuts: vec![
+                ShortcutBinding::new("Alt+Space", TriggerMode::Hold),
+                ShortcutBinding::new("Control+Alt+KeyZ", TriggerMode::Toggle),
+            ],
             vocabulary: vec!["Tauri".into()],
             ..Settings::default()
         };
@@ -371,13 +454,61 @@ mod tests {
     }
 
     #[test]
-    fn partial_files_fill_in_defaults_and_ignore_unknown_fields() {
-        let json = r#"{"trigger":"toggle","cleanup":{"enabled":false},"retired":1}"#;
-        let settings: Settings = serde_json::from_str(json).expect("parses");
-        assert_eq!(settings.trigger, TriggerMode::Toggle);
+    fn partial_and_legacy_files_migrate_shortcuts_and_fill_defaults() {
+        let legacy = r#"{"shortcut":"Control+Alt+KeyZ","trigger":"toggle","cleanup":{"enabled":false},"retired":1}"#;
+        let settings: Settings = serde_json::from_str(legacy).expect("parses");
+        assert_eq!(
+            settings.shortcuts,
+            vec![ShortcutBinding::new(
+                "Control+Alt+KeyZ",
+                TriggerMode::Toggle
+            )]
+        );
         assert!(!settings.cleanup.enabled);
         assert_eq!(settings.cleanup.model, CleanupSettings::default().model);
-        assert_eq!(settings.shortcut, Settings::default().shortcut);
+
+        let trigger_only: Settings =
+            serde_json::from_str(r#"{"trigger":"toggle"}"#).expect("parses");
+        assert_eq!(
+            trigger_only.shortcuts,
+            vec![ShortcutBinding::new(DEFAULT_SHORTCUT, TriggerMode::Toggle)]
+        );
+
+        let empty: Settings = serde_json::from_str("{}").expect("parses");
+        assert_eq!(empty.shortcuts, Settings::default().shortcuts);
+    }
+
+    #[test]
+    fn validates_shortcut_list_rules() {
+        let empty = Settings {
+            shortcuts: Vec::new(),
+            ..Settings::default()
+        };
+        assert!(empty.validate().is_err());
+
+        let blank_keys = Settings {
+            shortcuts: vec![ShortcutBinding::new("   ", TriggerMode::Hold)],
+            ..Settings::default()
+        }
+        .normalized();
+        assert!(blank_keys.validate().is_err());
+
+        let duplicates = Settings {
+            shortcuts: vec![
+                ShortcutBinding::new("Alt+Space", TriggerMode::Hold),
+                ShortcutBinding::new("alt+space", TriggerMode::Toggle),
+            ],
+            ..Settings::default()
+        };
+        assert!(duplicates.validate().is_err());
+
+        let too_many = Settings {
+            shortcuts: (0..=MAX_SHORTCUTS)
+                .map(|index| ShortcutBinding::new(format!("Alt+Key{index}"), TriggerMode::Hold))
+                .collect(),
+            ..Settings::default()
+        };
+        assert!(too_many.validate().is_err());
     }
 
     #[test]
@@ -435,8 +566,19 @@ mod tests {
     #[test]
     fn sets_values_by_name_and_parses_json_or_plain_text() {
         let settings = Settings::default();
-        let toggled = settings.with_value("trigger", "toggle").expect("sets");
-        assert_eq!(toggled.trigger, TriggerMode::Toggle);
+        let multi = settings
+            .with_value(
+                "shortcuts",
+                r#"[{"keys":"Alt+Space","trigger":"hold"},{"keys":"Control+Alt+KeyZ","trigger":"toggle"}]"#,
+            )
+            .expect("sets");
+        assert_eq!(
+            multi.shortcuts,
+            vec![
+                ShortcutBinding::new("Alt+Space", TriggerMode::Hold),
+                ShortcutBinding::new("Control+Alt+KeyZ", TriggerMode::Toggle),
+            ]
+        );
         let disabled = settings
             .with_value("cleanup.enabled", "false")
             .expect("sets");
@@ -498,7 +640,7 @@ mod tests {
                 .with_value("cleanup.provider", "elevenlabs")
                 .is_err()
         );
-        assert!(settings.with_value("shortcut.key", "x").is_err());
+        assert!(settings.with_value("shortcuts.key", "x").is_err());
         assert!(
             settings
                 .with_value("cleanup.apiKeyVariable", "1BAD-NAME")
