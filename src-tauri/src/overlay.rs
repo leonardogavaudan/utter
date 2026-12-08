@@ -5,7 +5,7 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 
 const LABEL: &str = "overlay";
 const NOTICE_DURATION: Duration = Duration::from_millis(2_800);
-const BOTTOM_MARGIN: f64 = 72.0;
+const BOTTOM_MARGIN: f64 = 24.0;
 
 static VISIBILITY_GENERATION: AtomicU64 = AtomicU64::new(0);
 

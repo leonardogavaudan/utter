@@ -12,62 +12,62 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px 16px;
+  padding: 10px 14px;
 }
 
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
+  height: 26px;
   max-width: 100%;
-  padding: 9px 16px;
+  padding: 0 11px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(30, 30, 37, 0.92), rgba(18, 18, 23, 0.94));
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: linear-gradient(180deg, rgba(24, 24, 30, 0.92), rgba(14, 14, 18, 0.95));
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 10px 26px rgba(0, 0, 0, 0.34),
-    0 2px 6px rgba(0, 0, 0, 0.22);
-  color: #f6f6fa;
-  font-size: 13px;
-  font-weight: 550;
-  letter-spacing: -0.01em;
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.3),
+    0 1px 3px rgba(0, 0, 0, 0.2);
+  color: rgba(246, 246, 250, 0.94);
+  font-size: 11.5px;
+  font-weight: 540;
+  line-height: 1;
+  letter-spacing: -0.005em;
   white-space: nowrap;
   overflow: hidden;
-  animation: appear 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: appear 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .pill.is-recording {
-  border-color: rgba(255, 86, 78, 0.34);
+  border-color: rgba(255, 86, 78, 0.32);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 0 0 1px rgba(255, 59, 48, 0.12),
-    0 10px 28px rgba(0, 0, 0, 0.36),
-    0 0 18px rgba(255, 59, 48, 0.16);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.32),
+    0 0 12px rgba(255, 59, 48, 0.14);
 }
 
 .pill.is-processing {
-  border-color: rgba(139, 123, 255, 0.36);
+  border-color: rgba(139, 123, 255, 0.34);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 0 0 1px rgba(139, 123, 255, 0.12),
-    0 10px 28px rgba(0, 0, 0, 0.36),
-    0 0 18px rgba(139, 123, 255, 0.18);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.32),
+    0 0 12px rgba(139, 123, 255, 0.16);
 }
 
 .pill.is-success {
-  border-color: rgba(61, 214, 122, 0.32);
+  border-color: rgba(61, 214, 122, 0.3);
 }
 
 .pill.is-warning {
-  border-color: rgba(251, 191, 36, 0.32);
+  border-color: rgba(251, 191, 36, 0.3);
 }
 
 .pill.is-error {
-  background: linear-gradient(180deg, rgba(114, 24, 29, 0.94), rgba(82, 15, 20, 0.96));
-  border-color: rgba(255, 114, 108, 0.38);
+  background: linear-gradient(180deg, rgba(108, 22, 27, 0.94), rgba(76, 14, 18, 0.96));
+  border-color: rgba(255, 114, 108, 0.36);
 }
 
 .pill-label {
@@ -80,8 +80,8 @@ body,
 }
 
 .pill-icon {
-  width: 15px;
-  height: 15px;
+  width: 12px;
+  height: 12px;
   flex: none;
 }
 
@@ -98,24 +98,24 @@ body,
 }
 
 .recording-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   flex: none;
   border-radius: 50%;
   background: #ff453a;
-  box-shadow: 0 0 10px rgba(255, 69, 58, 0.85);
+  box-shadow: 0 0 7px rgba(255, 69, 58, 0.8);
   animation: pulse 1.25s ease-in-out infinite;
 }
 
 .bars {
   display: inline-flex;
   align-items: center;
-  gap: 2.5px;
-  height: 15px;
+  gap: 2px;
+  height: 10px;
 }
 
 .bars i {
-  width: 2.5px;
+  width: 2px;
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(180deg, #ffffff 0%, #c4b5fd 100%);
@@ -144,11 +144,11 @@ body,
 }
 
 .spinner {
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
   flex: none;
   border-radius: 50%;
-  border: 2px solid rgba(196, 181, 253, 0.24);
+  border: 1.5px solid rgba(196, 181, 253, 0.24);
   border-top-color: #a78bfa;
   border-right-color: #e9d5ff;
   animation: spin 0.72s linear infinite;
@@ -157,7 +157,7 @@ body,
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.95);
+    transform: translateY(4px) scale(0.96);
   }
 }
 
@@ -176,7 +176,7 @@ body,
 @keyframes bar {
   0%,
   100% {
-    transform: scaleY(0.28);
+    transform: scaleY(0.3);
     opacity: 0.65;
   }
   50% {
